@@ -1,0 +1,5 @@
+{
+  "name": "estimation-backend",
+  "private": true,
+  "workspaces": ["packages/*"]
+}
