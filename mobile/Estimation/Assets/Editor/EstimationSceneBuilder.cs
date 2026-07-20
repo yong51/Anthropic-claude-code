@@ -14,7 +14,10 @@ namespace Estimation.EditorTools
     /// <summary>
     /// Builds Table.unity from scratch and wires every serialized field on
     /// TableUIController / HandUIController / BiddingUIController, per
-    /// Docs/UnitySetupGuide.md Part 2 ("Scene Assembly").
+    /// Docs/UnitySetupGuide.md Part 2 ("Scene Assembly") — skinned with the
+    /// generated placeholder art in Assets/Art/Generated (navy+gold theme,
+    /// circular seat avatars, suit compass) to match the reference UI
+    /// shared for this project, rather than plain default Unity rectangles.
     ///
     /// This deliberately does NOT ship a hand-authored .unity YAML file —
     /// hand-writing Unity's scene serialization format outside the editor
@@ -24,14 +27,21 @@ namespace Estimation.EditorTools
     /// commands "GameObject > UI > ..." runs), so the result is guaranteed
     /// well-formed for whatever Unity/TMP version you have installed.
     ///
-    /// Layout is functional (every reference wired, nothing null at
-    /// runtime), not final visual polish — there's no card art yet
-    /// (see mobile/Estimation/README.md for what's still open).
+    /// A few HUD elements visible in the reference (Last Trick preview,
+    /// Round Status, Game's King, Game's Kooz, turn-timer ring, settings
+    /// and chat icons) are added as DECORATIVE placeholders only — they are
+    /// not backed by TableUIController fields or live server data yet, so
+    /// they render but don't update. Wiring them up is future work once
+    /// those features/messages exist server-side; see mobile/Estimation/README.md.
     /// </summary>
     public static class EstimationSceneBuilder
     {
         public const string ScenePath = "Assets/Scenes/Table.unity";
         private const string PrefabPath = "Assets/Prefabs/CardButton.prefab";
+        private const string ArtPath = "Assets/Art/Generated";
+
+        private static readonly Color Gold = new Color(232 / 255f, 184 / 255f, 75 / 255f);
+        private static readonly Color Cream = new Color(0.94f, 0.93f, 0.88f);
 
         [MenuItem("Estimation/Setup/1) Import TMP Essential Resources")]
         public static void ImportTmpEssentials()
@@ -56,7 +66,9 @@ namespace Estimation.EditorTools
 
             CreateCamera();
             var canvas = CreateCanvas();
+            CreateTableBackground(canvas);
             var hud = CreateHud(canvas);
+            CreateDecorativeBadges(canvas);
             var dashModal = CreateDashCallModal(canvas);
             var roundPanel = CreateRoundCompletePanel(canvas);
             CreateHandBar(canvas, out var handController);
@@ -96,12 +108,12 @@ namespace Estimation.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log("[Estimation] Table.unity assembled, wired, and added to Build Settings. " +
+            Debug.Log("[Estimation] Table.unity assembled, skinned, wired, and added to Build Settings. " +
                        "Start the backend (see docs/Testing_Install_Publishing_Guide.md), then press " +
                        "Play, or use the Estimation > Build menu for Android/iOS.");
         }
 
-        // ---- Structure -------------------------------------------------
+        // ---- Background / structure ---------------------------------------
 
         private static void CreateCamera()
         {
@@ -109,7 +121,7 @@ namespace Estimation.EditorTools
             camGo.tag = "MainCamera";
             var cam = camGo.GetComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.05f, 0.25f, 0.14f);
+            cam.backgroundColor = new Color(0.02f, 0.09f, 0.18f);
             cam.orthographic = false;
         }
 
@@ -126,6 +138,20 @@ namespace Estimation.EditorTools
             scaler.matchWidthOrHeight = 0.5f;
 
             return canvas;
+        }
+
+        private static void CreateTableBackground(GameObject canvas)
+        {
+            var felt = CreateUIElement("GameObject/UI/Image", canvas, "TableFelt");
+            SetRect(felt, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            ApplySprite(felt.GetComponent<Image>(), "table_felt.png");
+            felt.transform.SetAsFirstSibling();
+
+            var compass = CreateUIElement("GameObject/UI/Image", canvas, "SuitCompass");
+            SetRect(compass, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0, 40), new Vector2(360, 360));
+            ApplySprite(compass.GetComponent<Image>(), "compass_center.png");
+            compass.transform.SetSiblingIndex(1);
         }
 
         private sealed class HudRefs
@@ -145,41 +171,107 @@ namespace Estimation.EditorTools
             hud.phaseLabel = CreateLabel(hudRoot, "PhaseLabel", "Phase",
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(260, 60), new Vector2(160, -30),
                 TextAlignmentOptions.TopLeft);
+            hud.phaseLabel.color = Gold;
+
             hud.turnLabel = CreateLabel(hudRoot, "TurnLabel", "",
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(500, 60), new Vector2(0, -20),
                 TextAlignmentOptions.Top);
+            hud.turnLabel.color = Cream;
+
             hud.trumpLabel = CreateLabel(hudRoot, "TrumpLabel", "",
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(500, 60), new Vector2(-260, -30),
                 TextAlignmentOptions.TopRight);
+            hud.trumpLabel.color = Gold;
+
             hud.errorLabel = CreateLabel(hudRoot, "ErrorLabel", "",
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(700, 40), new Vector2(0, -90),
                 TextAlignmentOptions.Top);
-            hud.errorLabel.color = new Color(0.9f, 0.2f, 0.2f);
+            hud.errorLabel.color = new Color(0.9f, 0.25f, 0.2f);
 
+            // Local player bottom-LEFT (matches reference "Player 1 (You)" corner
+            // placement) so it never overlaps the bottom-center hand bar / bid panel.
             var seatPositions = new (Vector2 anchor, Vector2 offset)[]
             {
-                (new Vector2(0.5f, 0f), new Vector2(0, 230)),   // bottom: local player, above hand bar
-                (new Vector2(0f, 0.5f), new Vector2(160, 0)),   // left
-                (new Vector2(0.5f, 1f), new Vector2(0, -160)),  // top
-                (new Vector2(1f, 0.5f), new Vector2(-160, 0)),  // right
+                (new Vector2(0f, 0f), new Vector2(150, 240)),   // seat 0: you, bottom-left
+                (new Vector2(0f, 0.5f), new Vector2(150, 60)),  // seat 1: left
+                (new Vector2(0.5f, 1f), new Vector2(0, -150)),  // seat 2: top
+                (new Vector2(1f, 0.5f), new Vector2(-150, 60)), // seat 3: right
             };
 
             for (var i = 0; i < 4; i++)
             {
                 var (anchor, offset) = seatPositions[i];
-                var seatPanel = CreateUIElement("GameObject/UI/Panel", hudRoot, $"SeatPanel_{i}");
-                SetRect(seatPanel, anchor, anchor, new Vector2(0.5f, 0.5f), offset, new Vector2(220, 90));
-                seatPanel.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.35f);
-
-                hud.seatNameLabels[i] = CreateLabel(seatPanel, "NameLabel", $"Seat {i}",
-                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0, 40), new Vector2(0, -5),
-                    TextAlignmentOptions.Top);
-                hud.seatTrickLabels[i] = CreateLabel(seatPanel, "TrickLabel", "0",
-                    new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0, 35), new Vector2(0, 5),
-                    TextAlignmentOptions.Bottom);
+                CreateSeatPanel(hudRoot, i, anchor, offset, hud);
             }
 
             return hud;
+        }
+
+        private static void CreateSeatPanel(GameObject parent, int index, Vector2 anchor, Vector2 offset, HudRefs hud)
+        {
+            var seatPanel = new GameObject($"SeatPanel_{index}", typeof(RectTransform));
+            seatPanel.transform.SetParent(parent.transform, false);
+            SetRect(seatPanel, anchor, anchor, new Vector2(0.5f, 0.5f), offset, new Vector2(170, 200));
+
+            var avatar = CreateUIElement("GameObject/UI/Image", seatPanel, "Avatar");
+            SetRect(avatar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
+                new Vector2(0, -78), new Vector2(150, 150));
+            ApplySprite(avatar.GetComponent<Image>(), "avatar_placeholder.png");
+
+            var trickBadge = CreateUIElement("GameObject/UI/Image", seatPanel, "TrickBadge");
+            SetRect(trickBadge, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f),
+                new Vector2(-16, -22), new Vector2(56, 56));
+            ApplySprite(trickBadge.GetComponent<Image>(), "badge_circle_gold.png");
+
+            hud.seatTrickLabels[index] = CreateLabel(trickBadge, "TrickLabel", "0",
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAlignmentOptions.Center);
+            hud.seatTrickLabels[index].color = new Color(0.12f, 0.08f, 0.02f);
+            hud.seatTrickLabels[index].fontSize = 30;
+
+            hud.seatNameLabels[index] = CreateLabel(seatPanel, "NameLabel", $"Seat {index}",
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0, 40), new Vector2(0, 20),
+                TextAlignmentOptions.Center);
+            hud.seatNameLabels[index].color = Gold;
+            hud.seatNameLabels[index].fontSize = 24;
+        }
+
+        /// <summary>
+        /// Cosmetic-only badges matching the reference's icon rail (Game's
+        /// Scores, Game's King, Game's Kooz, Last Trick, Rank, settings,
+        /// chat). None of these read live data yet — no server message or
+        /// TableUIController field backs them. Swap for real bindings once
+        /// those features exist; see the "What's genuinely NOT done" table
+        /// in mobile/Estimation/README.md.
+        /// </summary>
+        private static void CreateDecorativeBadges(GameObject canvas)
+        {
+            var rail = new GameObject("DecorativeBadges_NotWired", typeof(RectTransform));
+            rail.transform.SetParent(canvas.transform, false);
+            SetRect(rail, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+
+            var topIcons = new[] { "icon_score.png", "icon_king.png", "icon_kooz.png", "icon_last_trick.png" };
+            for (var i = 0; i < topIcons.Length; i++)
+            {
+                var icon = CreateUIElement("GameObject/UI/Image", rail, $"Badge_{topIcons[i]}");
+                SetRect(icon, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f),
+                    new Vector2(230 + i * 70, -30), new Vector2(56, 56));
+                ApplySprite(icon.GetComponent<Image>(), topIcons[i]);
+            }
+
+            var rankIcon = CreateUIElement("GameObject/UI/Image", rail, "Badge_Rank");
+            SetRect(rankIcon, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f),
+                new Vector2(60, -100), new Vector2(60, 60));
+            ApplySprite(rankIcon.GetComponent<Image>(), "icon_rank.png");
+
+            var settingsIcon = CreateUIElement("GameObject/UI/Image", rail, "Icon_Settings");
+            SetRect(settingsIcon, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0.5f, 0.5f),
+                new Vector2(50, 220), new Vector2(52, 52));
+            ApplySprite(settingsIcon.GetComponent<Image>(), "icon_settings.png");
+
+            var chatIcon = CreateUIElement("GameObject/UI/Image", rail, "Icon_Chat");
+            SetRect(chatIcon, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0.5f, 0.5f),
+                new Vector2(50, 160), new Vector2(52, 52));
+            ApplySprite(chatIcon.GetComponent<Image>(), "icon_chat.png");
         }
 
         private sealed class ModalRefs
@@ -193,29 +285,36 @@ namespace Estimation.EditorTools
             var modal = new ModalRefs();
             var root = CreateUIElement("GameObject/UI/Panel", canvas, "DashCallModal");
             SetRect(root, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            root.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.75f);
+            root.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.7f);
             modal.root = root;
 
             var box = CreateUIElement("GameObject/UI/Panel", root, "Box");
             SetRect(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(600, 320));
-            box.GetComponent<Image>().color = new Color(0.12f, 0.12f, 0.14f, 0.98f);
+            ApplySprite(box.GetComponent<Image>(), "modal_box.png", Image.Type.Sliced);
 
             var question = CreateLabel(box, "Question", "Dash Call?",
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0, 100), new Vector2(0, -30),
                 TextAlignmentOptions.Center);
             question.fontSize = 44;
+            question.color = Gold;
 
             var yesGo = CreateUIElement("GameObject/UI/Button - TextMeshPro", box, "YesButton");
             SetRect(yesGo, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f),
                 new Vector2(-140, 60), new Vector2(220, 80));
-            yesGo.GetComponentInChildren<TMP_Text>().text = "Yes";
+            ApplySprite(yesGo.GetComponent<Image>(), "button_gold.png", Image.Type.Sliced);
+            var yesLabel = yesGo.GetComponentInChildren<TMP_Text>();
+            yesLabel.text = "Yes";
+            yesLabel.color = new Color(0.15f, 0.1f, 0.02f);
             modal.yes = yesGo.GetComponent<Button>();
 
             var noGo = CreateUIElement("GameObject/UI/Button - TextMeshPro", box, "NoButton");
             SetRect(noGo, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f),
                 new Vector2(140, 60), new Vector2(220, 80));
-            noGo.GetComponentInChildren<TMP_Text>().text = "No";
+            ApplySprite(noGo.GetComponent<Image>(), "button_gold.png", Image.Type.Sliced);
+            var noLabel = noGo.GetComponentInChildren<TMP_Text>();
+            noLabel.text = "No";
+            noLabel.color = new Color(0.15f, 0.1f, 0.02f);
             modal.no = noGo.GetComponent<Button>();
 
             return modal;
@@ -232,13 +331,19 @@ namespace Estimation.EditorTools
             var result = new RoundPanelRefs();
             var root = CreateUIElement("GameObject/UI/Panel", canvas, "RoundCompletePanel");
             SetRect(root, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            root.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.85f);
+            root.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.8f);
             result.root = root;
 
-            result.text = CreateLabel(root, "ResultText", "",
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(700, 500), Vector2.zero,
+            var box = CreateUIElement("GameObject/UI/Panel", root, "Box");
+            SetRect(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(760, 560));
+            ApplySprite(box.GetComponent<Image>(), "modal_box.png", Image.Type.Sliced);
+
+            result.text = CreateLabel(box, "ResultText", "",
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(680, 480), Vector2.zero,
                 TextAlignmentOptions.Center);
             result.text.fontSize = 32;
+            result.text.color = Cream;
 
             return result;
         }
@@ -247,8 +352,8 @@ namespace Estimation.EditorTools
         {
             var handBar = CreateUIElement("GameObject/UI/Panel", canvas, "HandBar");
             SetRect(handBar, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0, 0), new Vector2(0, 200));
-            handBar.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.25f);
+                new Vector2(0, 0), new Vector2(0, 210));
+            handBar.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.3f);
 
             var layout = handBar.AddComponent<HorizontalLayoutGroup>();
             layout.childAlignment = TextAnchor.MiddleCenter;
@@ -268,7 +373,8 @@ namespace Estimation.EditorTools
         {
             var temp = CreateUIElement("GameObject/UI/Button - TextMeshPro", null, "CardButton");
             SetRect(temp, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(110, 160));
+                Vector2.zero, new Vector2(112, 162));
+            ApplySprite(temp.GetComponent<Image>(), "card_face_frame.png");
 
             var tmp = temp.GetComponentInChildren<TMP_Text>();
             tmp.text = "A\n♠";
@@ -286,27 +392,35 @@ namespace Estimation.EditorTools
         {
             var panel = CreateUIElement("GameObject/UI/Panel", canvas, "BidPanel");
             SetRect(panel, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0, 220), new Vector2(700, 220));
-            panel.GetComponent<Image>().color = new Color(0.08f, 0.08f, 0.1f, 0.95f);
+                new Vector2(0, 230), new Vector2(700, 220));
+            ApplySprite(panel.GetComponent<Image>(), "panel_navy.png", Image.Type.Sliced);
 
             var trickLabel = CreateLabel(panel, "TrickCountLabel", "4",
                 new Vector2(0.15f, 0.6f), new Vector2(0.15f, 0.6f), new Vector2(100, 60), Vector2.zero,
                 TextAlignmentOptions.Center);
             trickLabel.fontSize = 40;
+            trickLabel.color = Gold;
 
             var downGo = CreateUIElement("GameObject/UI/Button - TextMeshPro", panel, "TrickDownButton");
             SetRect(downGo, new Vector2(0.02f, 0.6f), new Vector2(0.02f, 0.6f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(70, 70));
-            downGo.GetComponentInChildren<TMP_Text>().text = "-";
+            ApplySprite(downGo.GetComponent<Image>(), "button_gold.png", Image.Type.Sliced);
+            var downLabel = downGo.GetComponentInChildren<TMP_Text>();
+            downLabel.text = "-";
+            downLabel.color = new Color(0.15f, 0.1f, 0.02f);
 
             var upGo = CreateUIElement("GameObject/UI/Button - TextMeshPro", panel, "TrickUpButton");
             SetRect(upGo, new Vector2(0.30f, 0.6f), new Vector2(0.30f, 0.6f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(70, 70));
-            upGo.GetComponentInChildren<TMP_Text>().text = "+";
+            ApplySprite(upGo.GetComponent<Image>(), "button_gold.png", Image.Type.Sliced);
+            var upLabel = upGo.GetComponentInChildren<TMP_Text>();
+            upLabel.text = "+";
+            upLabel.color = new Color(0.15f, 0.1f, 0.02f);
 
             var dropdownGo = CreateUIElement("GameObject/UI/Dropdown - TextMeshPro", panel, "TrumpDropdown");
             SetRect(dropdownGo, new Vector2(0.55f, 0.6f), new Vector2(0.55f, 0.6f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(260, 60));
+            ApplySprite(dropdownGo.GetComponent<Image>(), "dropdown_bg.png", Image.Type.Sliced);
             var dropdown = dropdownGo.GetComponent<TMP_Dropdown>();
             dropdown.ClearOptions();
             // Order must match the C# Trump enum: Sans, Spades, Hearts, Diamonds, Clubs.
@@ -315,16 +429,23 @@ namespace Estimation.EditorTools
             var highestLabel = CreateLabel(panel, "CurrentHighestLabel", "No bids yet",
                 new Vector2(0.5f, 0.2f), new Vector2(0.5f, 0.2f), new Vector2(600, 40), Vector2.zero,
                 TextAlignmentOptions.Center);
+            highestLabel.color = Cream;
 
             var bidGo = CreateUIElement("GameObject/UI/Button - TextMeshPro", panel, "BidButton");
             SetRect(bidGo, new Vector2(0.85f, 0.75f), new Vector2(0.85f, 0.75f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(150, 60));
-            bidGo.GetComponentInChildren<TMP_Text>().text = "Bid";
+            ApplySprite(bidGo.GetComponent<Image>(), "button_gold.png", Image.Type.Sliced);
+            var bidLabel = bidGo.GetComponentInChildren<TMP_Text>();
+            bidLabel.text = "Bid";
+            bidLabel.color = new Color(0.15f, 0.1f, 0.02f);
 
             var passGo = CreateUIElement("GameObject/UI/Button - TextMeshPro", panel, "PassButton");
             SetRect(passGo, new Vector2(0.85f, 0.45f), new Vector2(0.85f, 0.45f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(150, 60));
-            passGo.GetComponentInChildren<TMP_Text>().text = "Pass";
+            ApplySprite(passGo.GetComponent<Image>(), "button_gold.png", Image.Type.Sliced);
+            var passLabel = passGo.GetComponentInChildren<TMP_Text>();
+            passLabel.text = "Pass";
+            passLabel.color = new Color(0.15f, 0.1f, 0.02f);
 
             biddingController = panel.AddComponent<BiddingUIController>();
             BindSerialized(biddingController, "panelRoot", panel);
@@ -338,6 +459,23 @@ namespace Estimation.EditorTools
         }
 
         // ---- Helpers -----------------------------------------------------
+
+        private static Sprite LoadSprite(string fileName) =>
+            AssetDatabase.LoadAssetAtPath<Sprite>($"{ArtPath}/{fileName}");
+
+        private static void ApplySprite(Image image, string fileName, Image.Type type = Image.Type.Simple)
+        {
+            var sprite = LoadSprite(fileName);
+            if (sprite == null)
+            {
+                Debug.LogWarning($"[Estimation] Sprite '{fileName}' not found under {ArtPath}. " +
+                                   "Did the art get imported yet? Try Assets > Reimport All, then re-run this command.");
+                return;
+            }
+            image.sprite = sprite;
+            image.type = type;
+            image.color = Color.white;
+        }
 
         private static GameObject CreateUIElement(string menuPath, GameObject parent, string newName)
         {

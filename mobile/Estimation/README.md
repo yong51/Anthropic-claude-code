@@ -43,6 +43,41 @@ which can't be driven from code) are:
 After that: zero red errors in the Console, and `Table.unity` is in Build
 Settings.
 
+## Visual style — placeholder art, not final art
+
+`Assets/Art/Generated/` has ~24 original PNGs (panels, buttons, a suit
+compass, circular avatar frame, card back/face, HUD icons) in a navy+gold
+palette matching the reference screenshots this look was based on. They're
+generated shapes (`gen_art.py`, kept outside the Unity project — regenerate
+by re-running it if you want to tweak colors/shapes), not copied from any
+existing app's actual art files, and they auto-import as Sprites via
+`EstimationArtPostprocessor` — no manual Texture Type clicking needed.
+
+**Wired into real gameplay data** (update live as the server sends state):
+seat avatars/names/trick counts, phase/turn/trump/error labels, the Dash
+Call modal, round-complete panel, hand of cards, and the full bid panel.
+
+**Decorative only — not backed by any field or server message yet**
+(rendered once, never update): the icon rail matching the reference's
+Game's Scores / King / Kooz / Last Trick / Rank badges, and the
+settings/chat icons. There's no `TableUIController` field, no protocol
+message, and in "Kooz"'s case no GDD concept at all backing these — they
+exist purely so the screen isn't visually empty where the reference has
+something. Wiring any of them up is a real, separate feature (new
+protocol message + client handling), not a scene-builder change.
+
+**Generated but not placed anywhere yet**: `card_back.png` (for
+face-down opponent cards — currently opponents' cards aren't rendered at
+all, only counts), `suit_spade/heart/diamond/club/sans.png`, and
+`icon_timer_ring/fill.png` (for an animated per-turn countdown — no
+deadline is sent by the server yet, see GDD Phase 1 Sprint 3's "auto-play
+on timeout"). Free to wire up once those features land.
+
+If you need this to visually match a *specific* existing app pixel-for-pixel
+rather than "the same general shapes and color story," that requires real
+licensed/owned art assets, not something a generated placeholder can do —
+flag it and we can scope that separately.
+
 ## Run it against the backend
 
 See `docs/Testing_Install_Publishing_Guide.md` Parts 2–4. Short version:
