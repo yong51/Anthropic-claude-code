@@ -28,12 +28,13 @@ namespace Estimation.EditorTools
         {
             EstimationProjectSettings.Apply();
 
-            var scenePath = EstimationSceneBuilder.ScenePath;
-            if (!System.IO.File.Exists(scenePath))
+            var scenesMissing = !System.IO.File.Exists(EstimationSceneBuilder.ScenePath) ||
+                                 !System.IO.File.Exists(EstimationSceneBuilder.ProfileScenePath);
+            if (scenesMissing)
             {
-                Debug.Log("[Estimation] No Table.unity scene found yet. Run " +
+                Debug.Log("[Estimation] Scenes not assembled yet. Run " +
                           "Estimation > Setup > 1) Import TMP Essential Resources (click Import " +
-                          "if a dialog appears), then Estimation > Setup > 2) Assemble Table Scene.");
+                          "if a dialog appears), then 2) Assemble Table Scene, then 3) Assemble Profile Scene.");
             }
         }
     }

@@ -35,12 +35,17 @@ which can't be driven from code) are:
    `Assets/Scenes/Table.unity` from scratch (Canvas, HUD, hand bar, bid
    panel, Dash Call modal, card-button prefab) and wires every serialized
    field on `TableUIController` / `HandUIController` / `BiddingUIController`.
-   Deliberately implemented as an editor script rather than a hand-authored
-   `.unity` file — it runs Unity's own UI-creation code, so the result is
-   guaranteed well-formed for whichever Unity/TMP version you have, rather
-   than a YAML file nobody has actually opened in an editor.
+3. **Estimation ▸ Setup ▸ 3) Assemble Profile Scene** — builds
+   `Assets/Scenes/Profile.unity` the same way, wiring `ProfileUIController`.
+   The avatar icon top-left in `Table.unity` opens it; its own "Back to
+   Table" button returns. Both directions use `SceneNavigationButton`.
 
-After that: zero red errors in the Console, and `Table.unity` is in Build
+Both scene builders are editor scripts rather than hand-authored `.unity`
+files — they run Unity's own UI-creation code, so the result is guaranteed
+well-formed for whichever Unity/TMP version you have, rather than a YAML
+file nobody has actually opened in an editor.
+
+After that: zero red errors in the Console, and both scenes are in Build
 Settings.
 
 ## Visual style — placeholder art, not final art
@@ -77,6 +82,25 @@ If you need this to visually match a *specific* existing app pixel-for-pixel
 rather than "the same general shapes and color story," that requires real
 licensed/owned art assets, not something a generated placeholder can do —
 flag it and we can scope that separately.
+
+## Profile screen — one real field, the rest are placeholders
+
+`Profile.unity` (`ProfileUIController.cs`) exists because a couple of the
+reference screenshots showed a profile/stats screen the project didn't
+have at all yet. Only two things on it are real:
+
+- **Coin balance** — reads from wallet-service's existing
+  `GET /players/:id/wallet`, same as `IAPManager` uses.
+- **Guest display name** — derived from the same `PlayerSession` GUID
+  `TableUIController` already uses for its dev identity.
+
+**Everything else is a static "—" placeholder, not live data**: Level, XP,
+Rank, Games Played, Win/Lose Ratio, Best Round Win Streak, the RP Booster
+badge, and the Subscribe button (disabled). The GDD specs a
+`player_stats_summary` table for exactly this (§14), but `wallet-service`
+only ships `wallet_transactions` today — there's no endpoint to read
+level/stats/rank from yet. Wiring these up is backend work (new
+endpoint + schema), not a Unity change; flag it if you want that scoped.
 
 ## Run it against the backend
 

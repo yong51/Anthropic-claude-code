@@ -386,6 +386,47 @@ def make_card_face_frame():
     finish(img, size, "card_face_frame.png")
 
 
+def make_icon_coin():
+    size = (160, 160)
+    img, draw = canvas(size)
+    w, h = img.size
+    for i, (dx, dy) in enumerate([(-10, 10), (-4, 4), (0, 0)]):
+        cx, cy = w / 2 + dx * SS, h / 2 + dy * SS
+        r = w * 0.32
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=GOLD, outline=(120, 84, 20, 255), width=int(w * 0.02))
+    cx, cy = w / 2, h / 2
+    r = w * 0.32
+    draw.ellipse([cx - r * 0.6, cy - r * 0.6, cx + r * 0.6, cy + r * 0.6], outline=(120, 84, 20, 255),
+                 width=int(w * 0.015))
+    finish(img, size, "icon_coin.png")
+
+
+def make_icon_flame():
+    size = (160, 160)
+    img, draw = canvas(size)
+    w, h = img.size
+    cx = w / 2
+    pts = [(cx, h * 0.14), (cx + w * 0.22, h * 0.42), (cx + w * 0.16, h * 0.5), (cx + w * 0.3, h * 0.72),
+           (cx, h * 0.9), (cx - w * 0.3, h * 0.72), (cx - w * 0.16, h * 0.5), (cx - w * 0.22, h * 0.42)]
+    draw.polygon(pts, fill=(224, 92, 38, 255))
+    pts2 = [(cx, h * 0.36), (cx + w * 0.1, h * 0.55), (cx, h * 0.78), (cx - w * 0.1, h * 0.55)]
+    draw.polygon(pts2, fill=GOLD_LIGHT)
+    finish(img, size, "icon_flame.png")
+
+
+def make_screen_bg_navy():
+    size = (512, 512)
+    img, draw = canvas(size)
+    w, h = img.size
+    steps = 64
+    for i in range(steps):
+        t0 = i / steps
+        color = lerp_color(NAVY_LIGHT, NAVY_DARK, t0)
+        band = Image.new("RGBA", (w, int(h / steps) + 2), color)
+        img.alpha_composite(band, (0, int(t0 * h)))
+    finish(img, size, "screen_bg_navy.png")
+
+
 def make_badge_circle():
     size = (160, 160)
     img, draw = canvas(size)
@@ -421,4 +462,7 @@ if __name__ == "__main__":
     make_card_back()
     make_card_face_frame()
     make_badge_circle()
+    make_icon_coin()
+    make_icon_flame()
+    make_screen_bg_navy()
     print("done")

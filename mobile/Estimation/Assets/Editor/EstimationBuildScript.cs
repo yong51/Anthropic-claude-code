@@ -20,7 +20,9 @@ namespace Estimation.EditorTools
     /// </summary>
     public static class EstimationBuildScript
     {
-        private static readonly string[] ScenePaths = { EstimationSceneBuilder.ScenePath };
+        // Table must be first so it's the scene that launches on cold start.
+        private static readonly string[] ScenePaths =
+            { EstimationSceneBuilder.ScenePath, EstimationSceneBuilder.ProfileScenePath };
 
         [MenuItem("Estimation/Build/Android AAB (Release)")]
         public static void BuildAndroidAab() => BuildAndroid(BuildOptions.None, asBundle: true);
@@ -79,6 +81,9 @@ namespace Estimation.EditorTools
             if (!File.Exists(EstimationSceneBuilder.ScenePath))
                 throw new InvalidOperationException(
                     "Table.unity doesn't exist yet. Run Estimation > Setup > 2) Assemble Table Scene first.");
+            if (!File.Exists(EstimationSceneBuilder.ProfileScenePath))
+                throw new InvalidOperationException(
+                    "Profile.unity doesn't exist yet. Run Estimation > Setup > 3) Assemble Profile Scene first.");
         }
 
         private static void ApplyAndroidKeystoreFromEnvironment()

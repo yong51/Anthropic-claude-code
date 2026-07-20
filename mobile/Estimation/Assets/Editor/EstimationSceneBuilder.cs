@@ -37,6 +37,7 @@ namespace Estimation.EditorTools
     public static class EstimationSceneBuilder
     {
         public const string ScenePath = "Assets/Scenes/Table.unity";
+        public const string ProfileScenePath = "Assets/Scenes/Profile.unity";
         private const string PrefabPath = "Assets/Prefabs/CardButton.prefab";
         private const string ArtPath = "Assets/Art/Generated";
 
@@ -69,6 +70,7 @@ namespace Estimation.EditorTools
             CreateTableBackground(canvas);
             var hud = CreateHud(canvas);
             CreateDecorativeBadges(canvas);
+            CreateProfileNavButton(canvas);
             var dashModal = CreateDashCallModal(canvas);
             var roundPanel = CreateRoundCompletePanel(canvas);
             CreateHandBar(canvas, out var handController);
@@ -111,6 +113,193 @@ namespace Estimation.EditorTools
             Debug.Log("[Estimation] Table.unity assembled, skinned, wired, and added to Build Settings. " +
                        "Start the backend (see docs/Testing_Install_Publishing_Guide.md), then press " +
                        "Play, or use the Estimation > Build menu for Android/iOS.");
+        }
+
+        [MenuItem("Estimation/Setup/3) Assemble Profile Scene")]
+        public static void BuildProfileScene()
+        {
+            if (!TmpEssentialsPresent())
+            {
+                Debug.LogWarning("[Estimation] TMP Essential Resources not detected. Run Estimation > Setup > " +
+                                  "1) Import TMP Essential Resources first, then re-run this command.");
+            }
+
+            Directory.CreateDirectory("Assets/Scenes");
+
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            CreateCamera();
+            var canvas = CreateCanvas();
+            CreateProfileBackground(canvas);
+
+            var services = new GameObject("Services");
+            var walletApi = services.AddComponent<WalletApiClient>();
+
+            var coinLabel = CreateProfileTopBar(canvas);
+            var usernameLabel = CreateProfileCard(canvas);
+            CreateProfileBadges(canvas);
+            CreateProfileStatsPanel(canvas);
+            CreateProfileBackButton(canvas);
+
+            var controller = canvas.AddComponent<ProfileUIController>();
+            BindSerialized(controller, "walletApi", walletApi);
+            BindSerialized(controller, "usernameLabel", usernameLabel);
+            BindSerialized(controller, "coinBalanceLabel", coinLabel);
+
+            AddSceneToBuildSettings(ProfileScenePath);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ProfileScenePath);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            Debug.Log("[Estimation] Profile.unity assembled and wired. Only the coin balance and a generated " +
+                       "guest name are real data (ProfileUIController.cs reads wallet-service) — level, rank, " +
+                       "games played, win/loss ratio, and best streak are placeholder '—' text until that backend " +
+                       "feature exists (see mobile/Estimation/README.md).");
+        }
+
+        private static void CreateProfileBackground(GameObject canvas)
+        {
+            var bg = CreateUIElement("GameObject/UI/Image", canvas, "ScreenBackground");
+            SetRect(bg, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            ApplySprite(bg.GetComponent<Image>(), "screen_bg_navy.png");
+        }
+
+        private static TMP_Text CreateProfileTopBar(GameObject canvas)
+        {
+            var bar = new GameObject("TopBar", typeof(RectTransform));
+            bar.transform.SetParent(canvas.transform, false);
+            SetRect(bar, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero,
+                new Vector2(0, 110));
+
+            var coinIcon = CreateUIElement("GameObject/UI/Image", bar, "CoinIcon");
+            SetRect(coinIcon, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(60, 0), new Vector2(56, 56));
+            ApplySprite(coinIcon.GetComponent<Image>(), "icon_coin.png");
+
+            var coinLabel = CreateLabel(bar, "CoinBalanceLabel", "…",
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(220, 56), new Vector2(180, 0),
+                TextAlignmentOptions.Left);
+            coinLabel.color = Gold;
+            coinLabel.fontSize = 34;
+
+            var flameIcon = CreateUIElement("GameObject/UI/Image", bar, "Icon_Flame_NotWired");
+            SetRect(flameIcon, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-120, 0), new Vector2(48, 48));
+            ApplySprite(flameIcon.GetComponent<Image>(), "icon_flame.png");
+
+            var boosterLabel = CreateLabel(bar, "RpBoosterLabel_NotWired", "x2 RP Booster",
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(220, 48), new Vector2(40, 0),
+                TextAlignmentOptions.Left);
+            boosterLabel.fontSize = 22;
+            boosterLabel.color = Cream;
+
+            var subscribeGo = CreateUIElement("GameObject/UI/Button - TextMeshPro", bar, "SubscribeButton_NotWired");
+            SetRect(subscribeGo, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-140, 0), new Vector2(220, 64));
+            ApplySprite(subscribeGo.GetComponent<Image>(), "button_gold.png", Image.Type.Sliced);
+            var subscribeLabel = subscribeGo.GetComponentInChildren<TMP_Text>();
+            subscribeLabel.text = "Subscribe";
+            subscribeLabel.color = new Color(0.15f, 0.1f, 0.02f);
+
+            return coinLabel;
+        }
+
+        private static TMP_Text CreateProfileCard(GameObject canvas)
+        {
+            var card = CreateUIElement("GameObject/UI/Panel", canvas, "ProfileCard");
+            SetRect(card, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(60, -150), new Vector2(420, 460));
+            ApplySprite(card.GetComponent<Image>(), "panel_navy.png", Image.Type.Sliced);
+
+            var avatar = CreateUIElement("GameObject/UI/Image", card, "Avatar");
+            SetRect(avatar, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
+                new Vector2(0, -130), new Vector2(220, 220));
+            ApplySprite(avatar.GetComponent<Image>(), "avatar_placeholder.png");
+
+            var usernameLabel = CreateLabel(card, "UsernameLabel", "Guest",
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0, 60), new Vector2(0, 160),
+                TextAlignmentOptions.Center);
+            usernameLabel.fontSize = 34;
+            usernameLabel.color = Gold;
+
+            var notSubGo = CreateUIElement("GameObject/UI/Button - TextMeshPro", card, "NotSubscribedButton_NotWired");
+            SetRect(notSubGo, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f),
+                new Vector2(0, 90), new Vector2(260, 60));
+            ApplySprite(notSubGo.GetComponent<Image>(), "dropdown_bg.png", Image.Type.Sliced);
+            var notSubLabel = notSubGo.GetComponentInChildren<TMP_Text>();
+            notSubLabel.text = "Not Subscribed";
+            notSubLabel.fontSize = 20;
+            notSubLabel.color = Cream;
+            notSubGo.GetComponent<Button>().interactable = false;
+
+            return usernameLabel;
+        }
+
+        /// <summary>Level/Rank badges — placeholder only, see BuildProfileScene's log message.</summary>
+        private static void CreateProfileBadges(GameObject canvas)
+        {
+            var badges = new GameObject("ProfileBadges_NotWired", typeof(RectTransform));
+            badges.transform.SetParent(canvas.transform, false);
+            SetRect(badges, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+
+            CreateStatBadge(badges, "icon_king.png", "Level —", new Vector2(1f, 1f), new Vector2(-620, -220));
+            CreateStatBadge(badges, "icon_rank.png", "Rank —", new Vector2(1f, 1f), new Vector2(-350, -220));
+        }
+
+        private static void CreateStatBadge(GameObject parent, string iconFile, string text, Vector2 anchor,
+            Vector2 offset)
+        {
+            var panel = CreateUIElement("GameObject/UI/Panel", parent, $"Badge_{iconFile}");
+            SetRect(panel, anchor, anchor, new Vector2(0.5f, 0.5f), offset, new Vector2(220, 90));
+            ApplySprite(panel.GetComponent<Image>(), "panel_navy.png", Image.Type.Sliced);
+
+            var icon = CreateUIElement("GameObject/UI/Image", panel, "Icon");
+            SetRect(icon, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(55, 0), new Vector2(56, 56));
+            ApplySprite(icon.GetComponent<Image>(), iconFile);
+
+            var label = CreateLabel(panel, "Label", text,
+                new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-70, 60), new Vector2(35, 0),
+                TextAlignmentOptions.Left);
+            label.color = Cream;
+            label.fontSize = 24;
+        }
+
+        /// <summary>Games Played / Win-Lose Ratio / Best Streak — placeholder only, no backing endpoint yet.</summary>
+        private static void CreateProfileStatsPanel(GameObject canvas)
+        {
+            var panel = CreateUIElement("GameObject/UI/Panel", canvas, "StatsPanel_NotWired");
+            SetRect(panel, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-60, -340), new Vector2(560, 320));
+            ApplySprite(panel.GetComponent<Image>(), "panel_navy.png", Image.Type.Sliced);
+
+            var rows = new[] { "Games Played  —", "Win/Lose Ratio  —", "Best Round Win Streak  —" };
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var row = CreateLabel(panel, $"Row_{i}", rows[i],
+                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(-60, 70), new Vector2(0, -30 - i * 95),
+                    TextAlignmentOptions.Left);
+                row.color = Cream;
+                row.fontSize = 26;
+            }
+        }
+
+        private static void CreateProfileBackButton(GameObject canvas)
+        {
+            var go = CreateUIElement("GameObject/UI/Button - TextMeshPro", canvas, "BackToTableButton");
+            SetRect(go, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f),
+                new Vector2(0, 80), new Vector2(280, 76));
+            ApplySprite(go.GetComponent<Image>(), "button_gold.png", Image.Type.Sliced);
+            var label = go.GetComponentInChildren<TMP_Text>();
+            label.text = "Back to Table";
+            label.color = new Color(0.15f, 0.1f, 0.02f);
+
+            var button = go.GetComponent<Button>();
+            var nav = go.AddComponent<SceneNavigationButton>();
+            BindSerialized(nav, "button", button);
+            BindString(nav, "targetSceneName", "Table");
         }
 
         // ---- Background / structure ---------------------------------------
@@ -169,7 +358,7 @@ namespace Estimation.EditorTools
             SetRect(hudRoot, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
 
             hud.phaseLabel = CreateLabel(hudRoot, "PhaseLabel", "Phase",
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(260, 60), new Vector2(160, -30),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(260, 60), new Vector2(250, -30),
                 TextAlignmentOptions.TopLeft);
             hud.phaseLabel.color = Gold;
 
@@ -272,6 +461,24 @@ namespace Estimation.EditorTools
             SetRect(chatIcon, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0.5f, 0.5f),
                 new Vector2(50, 160), new Vector2(52, 52));
             ApplySprite(chatIcon.GetComponent<Image>(), "icon_chat.png");
+        }
+
+        /// <summary>
+        /// Top-left avatar button that opens Profile.unity. Functional (not
+        /// decorative) — wired via SceneNavigationButton, whose listener is
+        /// added at runtime rather than baked into the scene file.
+        /// </summary>
+        private static void CreateProfileNavButton(GameObject canvas)
+        {
+            var go = CreateUIElement("GameObject/UI/Image", canvas, "ProfileNavButton");
+            SetRect(go, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f),
+                new Vector2(70, -70), new Vector2(90, 90));
+            ApplySprite(go.GetComponent<Image>(), "avatar_placeholder.png");
+
+            var button = go.AddComponent<Button>();
+            var nav = go.AddComponent<SceneNavigationButton>();
+            BindSerialized(nav, "button", button);
+            BindString(nav, "targetSceneName", "Profile");
         }
 
         private sealed class ModalRefs
@@ -523,6 +730,19 @@ namespace Estimation.EditorTools
                 return;
             }
             prop.objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void BindString(Object target, string fieldName, string value)
+        {
+            var so = new SerializedObject(target);
+            var prop = so.FindProperty(fieldName);
+            if (prop == null)
+            {
+                Debug.LogError($"[Estimation] Field '{fieldName}' not found on {target.GetType().Name}.");
+                return;
+            }
+            prop.stringValue = value;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
