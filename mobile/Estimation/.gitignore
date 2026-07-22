@@ -1,0 +1,34 @@
+# Unity generates/regenerates all of this locally — never commit it.
+/Library/
+/Temp/
+/Obj/
+/Build/
+/Builds/
+/Logs/
+/UserSettings/
+/MemoryCaptures/
+/[Rr]ecordings/
+
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+*.apk
+*.aab
+sysinfo.txt
+crashlytics-build.properties
+
+# Real signing keystore must never be committed.
+*.keystore
+*.jks
